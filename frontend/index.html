@@ -1,0 +1,557 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Campus Resource Management System</title>
+<style>
+:root{--navy:#081b29;--orange:#ff7a00;--bg:#f1f5f9;--white:#fff;--text:#1e293b;--muted:#64748b;--border:#e2e8f0}
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:var(--bg);color:var(--text)}
+header{background:var(--navy);color:white;padding:22px 28px}
+header p{color:#cbd5e1;margin-top:7px}
+nav{background:white;padding:12px 22px;display:flex;gap:8px;flex-wrap:wrap;box-shadow:0 2px 8px #0000000d}
+button{cursor:pointer;border:0;border-radius:6px;padding:10px 14px;font-weight:600}
+nav button{background:#e2e8f0;color:var(--text)}
+nav button.active,nav button:hover,.primary{background:var(--orange);color:white}
+main{max-width:1250px;margin:auto;padding:24px}
+.page{display:none}.page.active{display:block}
+h2{margin-bottom:9px}h3{margin-bottom:14px}
+.muted{color:var(--muted);line-height:1.5;margin-bottom:18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:15px;margin:20px 0}
+.card,.panel{background:white;padding:20px;border-radius:12px;box-shadow:0 3px 12px #00000008;margin-bottom:18px}
+.card p{color:var(--muted);margin-bottom:10px}.card strong{font-size:28px;color:var(--orange)}
+form .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:14px}
+label{font-size:13px;font-weight:bold;display:block}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:6px;margin-top:6px;background:white}
+textarea{min-height:90px;resize:vertical}
+.primary{background:var(--navy);color:white;margin:4px 4px 4px 0}
+.primary:hover{background:var(--orange)}
+.danger{background:#fee2e2;color:#b91c1c}
+.small{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
+.message{margin:12px 0;font-weight:bold}.ok{color:#15803d}.err{color:#b91c1c}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:600px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid var(--border);font-size:14px}
+th{background:var(--navy);color:white}
+tr:hover td{background:#f8fafc}
+.badge{display:inline-block;background:#ffedd5;color:#9a3412;border-radius:20px;padding:4px 8px;font-size:12px}
+#loginScreen{max-width:440px;margin:8vh auto;padding:28px;background:white;border-radius:14px;box-shadow:0 5px 25px #0002}
+#app{display:none}
+hr{border:0;border-top:1px solid var(--border);margin:18px 0}
+@media(max-width:600px){main{padding:13px}header{padding:20px}nav{padding:10px}}
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <h2>Campus Resource Login</h2>
+  <p class="muted">Sign in to access the management system.</p>
+  <form id="loginForm">
+    <label>Username<input id="username" required placeholder="admin or faculty"></label><br>
+    <label>Password<input id="password" type="password" required placeholder="Enter password"></label><br>
+    <label>Role
+      <select id="role"><option value="admin">Administrator</option><option value="faculty">Faculty</option></select>
+    </label><br>
+    <button class="primary" type="submit">Login</button>
+    <p id="loginMessage" class="message"></p>
+  </form>
+  <p class="small">Demo admin: admin / admin123<br>Demo faculty: faculty / faculty123</p>
+  <p class="small">Demo authentication only. Do not use these credentials for a real deployment.</p>
+</div>
+
+<div id="app">
+<header>
+  <h1>Smart Campus Resource Management System</h1>
+  <p>Timetables · Classrooms · Faculty · Equipment · Reports</p>
+  <p style="margin-top:12px">Signed in as <b id="currentUser"></b> (<span id="currentRole"></span>)
+    <button id="logout" style="margin-left:10px">Logout</button></p>
+</header>
+
+<nav id="navigation">
+  <button class="active" data-page="dashboard">Dashboard</button>
+  <button data-page="timetable">Timetable</button>
+  <button data-page="booking">Classroom Booking</button>
+  <button data-page="faculty">Faculty</button>
+  <button data-page="resources">Rooms & Equipment</button>
+  <button data-page="subjects">Subjects & Classes</button>
+  <button data-page="reports">Reports</button>
+  <button data-page="maintenance">Maintenance</button>
+</nav>
+
+<main>
+<!-- 1. DASHBOARD -->
+<section id="dashboard" class="page active">
+  <h2>Admin Dashboard</h2>
+  <p class="muted">A summary of campus resources and activities.</p>
+  <div class="cards">
+    <div class="card"><p>Scheduled Periods</p><strong id="statPeriods">0</strong></div>
+    <div class="card"><p>Faculty Members</p><strong id="statFaculty">0</strong></div>
+    <div class="card"><p>Subjects</p><strong id="statSubjects">0</strong></div>
+    <div class="card"><p>Classrooms</p><strong id="statRooms">0</strong></div>
+    <div class="card"><p>Event Bookings</p><strong id="statBookings">0</strong></div>
+    <div class="card"><p>Open Issues</p><strong id="statIssues">0</strong></div>
+  </div>
+  <div class="panel">
+    <h3>Upcoming Classroom Bookings</h3>
+    <div class="table-wrap"><table><thead><tr><th>Event</th><th>Date</th><th>Room</th><th>Time</th></tr></thead><tbody id="dashboardBookings"></tbody></table></div>
+  </div>
+</section>
+
+<!-- 2. AUTOMATIC TIMETABLE -->
+<section id="timetable" class="page">
+  <h2>Automatic Timetable Generation</h2>
+  <p class="muted">The system uses the subjects, assigned faculty, class, and weekly periods you configure to create a conflict-checked timetable.</p>
+  <div class="panel">
+    <h3>Generate Timetable</h3>
+    <p class="small">Add subjects first in Subject & Class Management. Each subject must have a faculty, class, and weekly period requirement.</p>
+    <button class="primary" id="generateTimetable">Generate Timetable</button>
+    <button class="primary" id="exportTimetable">Export Timetable CSV</button>
+    <button class="primary danger" id="clearTimetable">Clear Timetable</button>
+    <p id="timetableMessage" class="message"></p>
+  </div>
+  <div class="panel">
+    <h3>Generated Weekly Timetable</h3>
+    <div class="table-wrap"><table><thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Faculty</th><th>Class</th><th>Room</th></tr></thead><tbody id="timetableRows"></tbody></table></div>
+  </div>
+</section>
+
+<!-- 3. CLASSROOM BOOKING -->
+<section id="booking" class="page">
+  <h2>Classroom and Event Booking</h2>
+  <p class="muted">Reserve a classroom for meetings, seminars, workshops, and other campus events.</p>
+  <div class="panel">
+    <h3>Create Booking</h3>
+    <form id="bookingForm">
+      <div class="fields">
+        <label>Event Name<input id="eventName" required placeholder="Technical Seminar"></label>
+        <label>Date<input id="eventDate" type="date" required></label>
+        <label>Classroom<select id="eventRoom" required></select></label>
+        <label>Start Time<select id="eventStart"></select></label>
+        <label>End Time<select id="eventEnd"></select></label>
+      </div>
+      <button class="primary">Book Classroom</button>
+      <p id="bookingMessage" class="message"></p>
+    </form>
+  </div>
+  <div class="panel">
+    <h3>Current Bookings</h3>
+    <div class="table-wrap"><table><thead><tr><th>Event</th><th>Date</th><th>Room</th><th>Time</th><th>Action</th></tr></thead><tbody id="bookingRows"></tbody></table></div>
+  </div>
+</section>
+
+<!-- 4. FACULTY MANAGEMENT -->
+<section id="faculty" class="page">
+  <h2>Faculty Management</h2>
+  <p class="muted">Maintain faculty records and availability details.</p>
+  <div class="panel">
+    <h3>Add Faculty</h3>
+    <form id="facultyForm">
+      <div class="fields">
+        <label>Faculty Name<input id="facultyName" required placeholder="Dr. Kumar"></label>
+        <label>Department<input id="facultyDept" required placeholder="Computer Science"></label>
+        <label>Email<input id="facultyEmail" type="email" placeholder="faculty@college.edu"></label>
+        <label>Availability<select id="facultyAvailability"><option>Available</option><option>On Leave</option><option>Unavailable</option></select></label>
+      </div>
+      <button class="primary">Add Faculty</button>
+      <p id="facultyMessage" class="message"></p>
+    </form>
+  </div>
+  <div class="panel">
+    <h3>Faculty Directory</h3>
+    <div class="table-wrap"><table><thead><tr><th>Name</th><th>Department</th><th>Email</th><th>Status</th><th>Action</th></tr></thead><tbody id="facultyRows"></tbody></table></div>
+  </div>
+</section>
+
+<!-- 5. ROOM AND EQUIPMENT MANAGEMENT -->
+<section id="resources" class="page">
+  <h2>Classroom and Equipment Management</h2>
+  <p class="muted">Maintain classroom capacity and track campus equipment.</p>
+  <div class="panel">
+    <h3>Add Classroom</h3>
+    <form id="roomForm">
+      <div class="fields">
+        <label>Room Name<input id="roomName" required placeholder="Room 106"></label>
+        <label>Room Type<select id="roomType"><option>Classroom</option><option>Laboratory</option><option>Seminar Hall</option></select></label>
+        <label>Seating Capacity<input id="roomCapacity" type="number" min="1" value="60" required></label>
+      </div>
+      <button class="primary">Add Classroom</button>
+      <p id="roomMessage" class="message"></p>
+    </form>
+  </div>
+  <div class="panel">
+    <h3>Classroom Inventory</h3>
+    <div class="table-wrap"><table><thead><tr><th>Room</th><th>Type</th><th>Capacity</th><th>Action</th></tr></thead><tbody id="roomRows"></tbody></table></div>
+  </div>
+  <div class="panel">
+    <h3>Add Equipment</h3>
+    <form id="equipmentForm">
+      <div class="fields">
+        <label>Equipment Name<input id="equipmentName" required placeholder="Projector"></label>
+        <label>Quantity<input id="equipmentQuantity" type="number" min="1" value="1" required></label>
+        <label>Location<input id="equipmentLocation" required placeholder="Room 101"></label>
+        <label>Status<select id="equipmentStatus"><option>Available</option><option>In Use</option><option>Under Maintenance</option></select></label>
+      </div>
+      <button class="primary">Add Equipment</button>
+      <p id="equipmentMessage" class="message"></p>
+    </form>
+  </div>
+  <div class="panel">
+    <h3>Equipment Inventory</h3>
+    <div class="table-wrap"><table><thead><tr><th>Equipment</th><th>Quantity</th><th>Location</th><th>Status</th><th>Action</th></tr></thead><tbody id="equipmentRows"></tbody></table></div>
+  </div>
+</section>
+
+<!-- 6. SUBJECT AND CLASS MANAGEMENT -->
+<section id="subjects" class="page">
+  <h2>Subject and Class Management</h2>
+  <p class="muted">Set each subject's faculty, student class, and required periods per week.</p>
+  <div class="panel">
+    <h3>Add Subject</h3>
+    <form id="subjectForm">
+      <div class="fields">
+        <label>Subject Name<input id="subjectName" required placeholder="Data Structures"></label>
+        <label>Assigned Faculty<select id="subjectFaculty" required></select></label>
+        <label>Student Class / Section<input id="subjectClass" required placeholder="CSE-A"></label>
+        <label>Periods per Week<input id="subjectPeriods" type="number" min="1" max="25" value="3" required></label>
+      </div>
+      <button class="primary">Add Subject</button>
+      <p id="subjectMessage" class="message"></p>
+    </form>
+  </div>
+  <div class="panel">
+    <h3>Subject List</h3>
+    <div class="table-wrap"><table><thead><tr><th>Subject</th><th>Faculty</th><th>Class</th><th>Periods/Week</th><th>Action</th></tr></thead><tbody id="subjectRows"></tbody></table></div>
+  </div>
+</section>
+
+<!-- 7. REPORTS -->
+<section id="reports" class="page">
+  <h2>Resource Utilization Reports</h2>
+  <p class="muted">Review scheduled room usage and identify resources that may need better allocation.</p>
+  <div class="cards">
+    <div class="card"><p>Weekly Timetable Slots</p><strong id="reportSlots">0</strong></div>
+    <div class="card"><p>Room Slots Available</p><strong id="reportAvailable">0</strong></div>
+    <div class="card"><p>Equipment Items</p><strong id="reportEquipment">0</strong></div>
+  </div>
+  <div class="panel">
+    <h3>Classroom Usage</h3>
+    <div class="table-wrap"><table><thead><tr><th>Room</th><th>Scheduled Periods</th><th>Usage</th></tr></thead><tbody id="usageRows"></tbody></table></div>
+    <button class="primary" id="exportReport">Export Report CSV</button>
+  </div>
+  <div class="panel">
+    <h3>Usage Summary</h3>
+    <p id="usageSummary" class="muted"></p>
+  </div>
+</section>
+
+<!-- 8. MAINTENANCE -->
+<section id="maintenance" class="page">
+  <h2>Maintenance and Issue Tracking</h2>
+  <p class="muted">Report damaged equipment and track maintenance requests.</p>
+  <div class="panel">
+    <h3>Report an Issue</h3>
+    <form id="issueForm">
+      <div class="fields">
+        <label>Issue Title<input id="issueTitle" required placeholder="Projector not working"></label>
+        <label>Location<input id="issueLocation" required placeholder="Room 101"></label>
+        <label>Priority<select id="issuePriority"><option>Low</option><option>Medium</option><option>High</option></select></label>
+      </div>
+      <label>Description<textarea id="issueDescription" placeholder="Describe the problem"></textarea></label><br>
+      <button class="primary">Submit Issue</button>
+      <p id="issueMessage" class="message"></p>
+    </form>
+  </div>
+  <div class="panel">
+    <h3>Maintenance Requests</h3>
+    <div class="table-wrap"><table><thead><tr><th>Issue</th><th>Location</th><th>Priority</th><th>Status</th><th>Action</th></tr></thead><tbody id="issueRows"></tbody></table></div>
+  </div>
+</section>
+</main>
+</div>
+
+<script>
+const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday"];
+const SLOTS=[
+ {start:"09:00",end:"10:00"},{start:"10:00",end:"11:00"},
+ {start:"11:15",end:"12:15"},{start:"13:00",end:"14:00"},
+ {start:"14:00",end:"15:00"}
+];
+const $=id=>document.getElementById(id);
+const seedRooms=[
+ {id:1,name:"Room 101",type:"Classroom",capacity:60},
+ {id:2,name:"Room 102",type:"Classroom",capacity:60},
+ {id:3,name:"Room 103",type:"Classroom",capacity:50},
+ {id:4,name:"Room 104",type:"Laboratory",capacity:40},
+ {id:5,name:"Room 105",type:"Seminar Hall",capacity:100}
+];
+function load(key,fallback=[]){
+ try{const x=JSON.parse(localStorage.getItem("sc_"+key));return Array.isArray(x)?x:fallback}
+ catch{return fallback}
+}
+let faculty=load("faculty",[
+ {id:1,name:"Mr. Kumar",dept:"Computer Science",email:"",availability:"Available"},
+ {id:2,name:"Mrs. Priya",dept:"Computer Science",email:"",availability:"Available"},
+ {id:3,name:"Mr. Arun",dept:"Computer Science",email:"",availability:"Available"}
+]);
+let rooms=load("rooms",seedRooms);
+let equipment=load("equipment",[
+ {id:1,name:"Projector",quantity:5,location:"Department Store",status:"Available"}
+]);
+let subjects=load("subjects",[
+ {id:1,name:"Data Structures",faculty:"Mr. Kumar",className:"CSE-A",periods:3},
+ {id:2,name:"Database Management Systems",faculty:"Mrs. Priya",className:"CSE-A",periods:3},
+ {id:3,name:"Operating Systems",faculty:"Mr. Arun",className:"CSE-A",periods:3}
+]);
+let timetable=load("timetable",[]);
+let bookings=load("bookings",[]);
+let issues=load("issues",[]);
+let currentUser=null;
+let currentRole=null;
+
+function save(){
+ const data={faculty,rooms,equipment,subjects,timetable,bookings,issues};
+ Object.entries(data).forEach(([k,v])=>localStorage.setItem("sc_"+k,JSON.stringify(v)));
+}
+function id(){return Date.now()+Math.floor(Math.random()*10000)}
+function esc(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function msg(id,text,ok=true){$(id).textContent=text;$(id).className="message "+(ok?"ok":"err")}
+function timeLabel(t){
+ const [h,m]=t.split(":").map(Number);
+ return (h%12||12)+":"+String(m).padStart(2,"0")+" "+(h>=12?"PM":"AM");
+}
+function overlap(a,b,c,d){return a<d&&c<b}
+function timeRange(a,b){return timeLabel(a)+" - "+timeLabel(b)}
+function options(selectId,items,placeholder){
+ const s=$(selectId),old=s.value;
+ s.innerHTML="";
+ if(!items.length){s.add(new Option("Add records first",""));return}
+ if(placeholder)s.add(new Option(placeholder,""));
+ items.forEach(x=>s.add(new Option(x.label,x.value)));
+ if([...s.options].some(o=>o.value===old))s.value=old;
+}
+function refreshSelects(){
+ options("subjectFaculty",faculty.map(f=>({label:f.name+" ("+f.dept+")",value:f.name})),"Select faculty");
+ options("eventRoom",rooms.map(r=>({label:r.name+" — "+r.type,value:r.name})),"Select classroom");
+ ["eventStart","eventEnd"].forEach(key=>{
+  const s=$(key),old=s.value;s.innerHTML="";
+  SLOTS.forEach(slot=>s.add(new Option(timeLabel(slot.start),slot.start)));
+  if([...s.options].some(o=>o.value===old))s.value=old;
+ });
+}
+function renderFaculty(){
+ $("facultyRows").innerHTML=faculty.map(f=>`<tr>
+ <td>${esc(f.name)}</td><td>${esc(f.dept)}</td><td>${esc(f.email||"—")}</td>
+ <td>${esc(f.availability)}</td><td><button class="danger" onclick="deleteFaculty(${f.id})">Delete</button></td></tr>`).join("");
+}
+function renderRooms(){
+ $("roomRows").innerHTML=rooms.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.type)}</td><td>${r.capacity}</td>
+ <td><button class="danger" onclick="deleteRoom(${r.id})">Delete</button></td></tr>`).join("");
+}
+function renderEquipment(){
+ $("equipmentRows").innerHTML=equipment.map(e=>`<tr><td>${esc(e.name)}</td><td>${e.quantity}</td><td>${esc(e.location)}</td><td>${esc(e.status)}</td>
+ <td><button class="danger" onclick="deleteEquipment(${e.id})">Delete</button></td></tr>`).join("");
+}
+function renderSubjects(){
+ $("subjectRows").innerHTML=subjects.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.faculty)}</td><td>${esc(s.className)}</td><td>${s.periods}</td>
+ <td><button class="danger" onclick="deleteSubject(${s.id})">Delete</button></td></tr>`).join("");
+}
+function renderTimetable(){
+ const sorted=[...timetable].sort((a,b)=>DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||a.start.localeCompare(b.start));
+ $("timetableRows").innerHTML=sorted.map(t=>`<tr><td>${t.day}</td><td>${timeRange(t.start,t.end)}</td><td>${esc(t.subject)}</td><td>${esc(t.faculty)}</td><td>${esc(t.className)}</td><td>${esc(t.room)}</td></tr>`).join("");
+}
+function renderBookings(){
+ $("bookingRows").innerHTML=bookings.map(b=>`<tr><td>${esc(b.name)}</td><td>${b.date}</td><td>${esc(b.room)}</td><td>${timeRange(b.start,b.end)}</td>
+ <td><button class="danger" onclick="deleteBooking(${b.id})">Cancel</button></td></tr>`).join("");
+ $("dashboardBookings").innerHTML=bookings.slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5).map(b=>`<tr><td>${esc(b.name)}</td><td>${b.date}</td><td>${esc(b.room)}</td><td>${timeRange(b.start,b.end)}</td></tr>`).join("");
+}
+function renderIssues(){
+ $("issueRows").innerHTML=issues.map(i=>`<tr><td>${esc(i.title)}<br><small>${esc(i.description||"")}</small></td><td>${esc(i.location)}</td><td>${esc(i.priority)}</td><td><span class="badge">${esc(i.status)}</span></td>
+ <td>${i.status!=="Resolved"?`<button class="primary" onclick="resolveIssue(${i.id})">Resolve</button>`:""} <button class="danger" onclick="deleteIssue(${i.id})">Delete</button></td></tr>`).join("");
+}
+function renderReports(){
+ $("reportSlots").textContent=timetable.length;
+ $("reportAvailable").textContent=Math.max(0,rooms.length*DAYS.length*SLOTS.length-timetable.length);
+ $("reportEquipment").textContent=equipment.reduce((n,e)=>n+Number(e.quantity),0);
+ $("usageRows").innerHTML=rooms.map(r=>{
+  const count=timetable.filter(t=>t.room===r.name).length;
+  const percent=Math.round(count/(DAYS.length*SLOTS.length)*100);
+  return `<tr><td>${esc(r.name)}</td><td>${count}</td><td>${percent}%</td></tr>`;
+ }).join("");
+ const busy=rooms.filter(r=>timetable.some(t=>t.room===r.name)).length;
+ $("usageSummary").textContent=`${timetable.length} periods are scheduled across ${rooms.length} classrooms. ${busy} classroom(s) are currently assigned at least one period. These figures describe the current timetable only.`;
+}
+function renderDashboard(){
+ $("statPeriods").textContent=timetable.length;
+ $("statFaculty").textContent=faculty.length;
+ $("statSubjects").textContent=subjects.length;
+ $("statRooms").textContent=rooms.length;
+ $("statBookings").textContent=bookings.length;
+ $("statIssues").textContent=issues.filter(i=>i.status!=="Resolved").length;
+}
+function renderAll(){
+ save();refreshSelects();renderFaculty();renderRooms();renderEquipment();
+ renderSubjects();renderTimetable();renderBookings();renderIssues();
+ renderReports();renderDashboard();
+}
+
+/* LOGIN: prototype only; secure authentication belongs on the backend */
+$("loginForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ const user=$("username").value.trim();
+ const pass=$("password").value;
+ const role=$("role").value;
+ const valid=(role==="admin"&&user==="admin"&&pass==="admin123")||
+             (role==="faculty"&&user==="faculty"&&pass==="faculty123");
+ if(!valid){msg("loginMessage","Invalid demo username, password, or role.",false);return}
+ currentUser=user;currentRole=role;
+ $("loginScreen").style.display="none";$("app").style.display="block";
+ $("currentUser").textContent=user;$("currentRole").textContent=role;
+ document.querySelectorAll("#navigation button").forEach(b=>{
+  b.style.display=(role==="admin"||["dashboard","timetable","booking","maintenance"].includes(b.dataset.page))?"":"none";
+ });
+ renderAll();
+});
+$("logout").addEventListener("click",()=>{
+ currentUser=null;currentRole=null;$("app").style.display="none";$("loginScreen").style.display="block";
+ $("password").value="";
+});
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+ document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));
+ document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===b.dataset.page));
+}));
+
+/* FACULTY */
+$("facultyForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ const name=$("facultyName").value.trim();
+ if(faculty.some(f=>f.name.toLowerCase()===name.toLowerCase()))return msg("facultyMessage","Faculty already exists.",false);
+ faculty.push({id:id(),name,dept:$("facultyDept").value.trim(),email:$("facultyEmail").value.trim(),availability:$("facultyAvailability").value});
+ e.target.reset();renderAll();msg("facultyMessage","Faculty added.");
+});
+function deleteFaculty(fid){
+ const f=faculty.find(x=>x.id===fid);
+ if(f&&subjects.some(s=>s.faculty===f.name)){alert("Reassign or delete this faculty member's subjects first.");return}
+ faculty=faculty.filter(x=>x.id!==fid);renderAll();
+}
+
+/* ROOMS */
+$("roomForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ const name=$("roomName").value.trim();
+ if(rooms.some(r=>r.name.toLowerCase()===name.toLowerCase()))return msg("roomMessage","Room already exists.",false);
+ rooms.push({id:id(),name,type:$("roomType").value,capacity:Number($("roomCapacity").value)});
+ e.target.reset();renderAll();msg("roomMessage","Classroom added.");
+});
+function deleteRoom(rid){
+ const r=rooms.find(x=>x.id===rid);
+ if(r&&(timetable.some(t=>t.room===r.name)||bookings.some(b=>b.room===r.name))){alert("This room is assigned in the timetable or bookings. Remove those entries first.");return}
+ rooms=rooms.filter(x=>x.id!==rid);renderAll();
+}
+
+/* EQUIPMENT */
+$("equipmentForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ equipment.push({id:id(),name:$("equipmentName").value.trim(),quantity:Number($("equipmentQuantity").value),location:$("equipmentLocation").value.trim(),status:$("equipmentStatus").value});
+ e.target.reset();renderAll();msg("equipmentMessage","Equipment added.");
+});
+function deleteEquipment(eid){equipment=equipment.filter(x=>x.id!==eid);renderAll()}
+
+/* SUBJECTS AND CLASSES */
+$("subjectForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ if(!faculty.length)return msg("subjectMessage","Add faculty before creating a subject.",false);
+ const name=$("subjectName").value.trim();
+ if(subjects.some(s=>s.name.toLowerCase()===name.toLowerCase()&&s.className.toLowerCase()===$("subjectClass").value.trim().toLowerCase()))
+  return msg("subjectMessage","This subject already exists for this class.",false);
+ subjects.push({id:id(),name,faculty:$("subjectFaculty").value,className:$("subjectClass").value.trim(),periods:Number($("subjectPeriods").value)});
+ e.target.reset();renderAll();msg("subjectMessage","Subject added.");
+});
+function deleteSubject(sid){subjects=subjects.filter(s=>s.id!==sid);renderAll()}
+
+/* TIMETABLE GENERATOR */
+$("generateTimetable").addEventListener("click",()=>{
+ if(!subjects.length||!rooms.length)return msg("timetableMessage","Add subjects and classrooms first.",false);
+ if(subjects.some(s=>!faculty.some(f=>f.name===s.faculty&&f.availability==="Available")))
+  return msg("timetableMessage","Every subject must have an available assigned faculty member.",false);
+ const generated=[],unscheduled=[];
+ const sessions=[];
+ subjects.forEach(s=>{for(let n=0;n<s.periods;n++)sessions.push({...s,session:n+1})});
+ // Schedule the subjects with the largest weekly requirements first.
+ sessions.sort((a,b)=>b.periods-a.periods);
+ for(const s of sessions){
+  let placed=false;
+  for(const day of DAYS){
+   if(placed)break;
+   for(const slot of SLOTS){
+    if(placed)break;
+    for(const room of rooms){
+     const conflict=generated.some(t=>t.day===day&&overlap(slot.start,slot.end,t.start,t.end)&&
+       (t.faculty===s.faculty||t.room===room.name||t.className===s.className));
+     if(!conflict){
+      generated.push({id:id(),day,start:slot.start,end:slot.end,subject:s.name,faculty:s.faculty,className:s.className,room:room.name});
+      placed=true;break;
+     }
+    }
+   }
+  }
+  if(!placed)unscheduled.push(s.name+" ("+s.className+")");
+ }
+ timetable=generated;renderAll();
+ if(unscheduled.length)msg("timetableMessage","Partially generated. Could not schedule: "+unscheduled.join(", ")+". Add slots/rooms or reduce periods.",false);
+ else msg("timetableMessage","Successfully generated "+generated.length+" periods without faculty, room, or class conflicts.");
+});
+$("clearTimetable").addEventListener("click",()=>{
+ if(confirm("Clear the generated timetable?")){timetable=[];renderAll();msg("timetableMessage","Timetable cleared.")}
+});
+
+/* CSV EXPORT */
+function csvDownload(filename,rows){
+ const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8;"}));
+ a.download=filename;a.click();URL.revokeObjectURL(a.href);
+}
+$("exportTimetable").addEventListener("click",()=>{
+ csvDownload("campus-timetable.csv",[["Day","Start","End","Subject","Faculty","Class","Room"],...timetable.map(t=>[t.day,t.start,t.end,t.subject,t.faculty,t.className,t.room])]);
+});
+$("exportReport").addEventListener("click",()=>{
+ csvDownload("resource-utilization.csv",[["Room","Scheduled Periods","Usage Percent"],...rooms.map(r=>{const n=timetable.filter(t=>t.room===r.name).length;return[r.name,n,Math.round(n/(DAYS.length*SLOTS.length)*100)+"%"]})]);
+});
+
+/* BOOKING */
+$("bookingForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ const name=$("eventName").value.trim(),date=$("eventDate").value,room=$("eventRoom").value;
+ const start=$("eventStart").value,end=$("eventEnd").value;
+ if(!room)return msg("bookingMessage","Add a classroom first.",false);
+ if(start>=end)return msg("bookingMessage","End time must be after start time.",false);
+ const d=new Date(date+"T12:00:00");
+ const dayIndex=d.getDay();
+ const day=dayIndex===0?"Sunday":DAYS[dayIndex-1]||"Saturday";
+ const conflictBooking=bookings.some(b=>b.date===date&&b.room===room&&overlap(start,end,b.start,b.end));
+ const conflictTimetable=timetable.some(t=>t.day===day&&t.room===room&&overlap(start,end,t.start,t.end));
+ if(conflictBooking||conflictTimetable)return msg("bookingMessage","Conflict detected: this room is already booked or scheduled.",false);
+ bookings.push({id:id(),name,date,room,start,end});e.target.reset();renderAll();msg("bookingMessage","Classroom booking created.");
+});
+function deleteBooking(bid){bookings=bookings.filter(b=>b.id!==bid);renderAll()}
+
+/* MAINTENANCE */
+$("issueForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ issues.push({id:id(),title:$("issueTitle").value.trim(),location:$("issueLocation").value.trim(),priority:$("issuePriority").value,description:$("issueDescription").value.trim(),status:"Open"});
+ e.target.reset();renderAll();msg("issueMessage","Maintenance issue submitted.");
+});
+function resolveIssue(iid){issues=issues.map(i=>i.id===iid?{...i,status:"Resolved"}:i);renderAll()}
+function deleteIssue(iid){issues=issues.filter(i=>i.id!==iid);renderAll()}
+
+/* INITIAL DISPLAY */
+refreshSelects();
+$("eventDate").min=new Date().toLocaleDateString("en-CA");
+renderAll();
+</script>
+</body>
+</html>
